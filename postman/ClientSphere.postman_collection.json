@@ -1,0 +1,28 @@
+{
+  "info": {
+    "name": "ClientSphere API",
+    "description": "Local API smoke collection. Login saves the access token to the collection variable; use seeded credentials only in local development.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key":"baseUrl","value":"http://localhost:4000/api/v1"},
+    {"key":"email","value":"admin@clientsphere.local"},
+    {"key":"password","value":"ChangeMe123!"},
+    {"key":"accessToken","value":""}
+  ],
+  "item": [
+    {"name":"Auth","item":[
+      {"name":"Login","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}","options":{"raw":{"language":"json"}}},"url":"{{baseUrl}}/auth/login"},"event":[{"listen":"test","script":{"exec":["const body = pm.response.json();","if (body.data?.accessToken) pm.collectionVariables.set('accessToken', body.data.accessToken);"]}}]},
+      {"name":"Current user","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/auth/me"}}
+    ]},
+    {"name":"CRM","item":[
+      {"name":"Dashboard summary","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/dashboard/summary"}},
+      {"name":"List leads","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/leads?page=1&limit=20"}},
+      {"name":"Create lead","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"firstName\": \"Taylor\",\n  \"lastName\": \"Morgan\",\n  \"email\": \"taylor.morgan@example.test\",\n  \"companyName\": \"Example Systems\",\n  \"source\": \"Referral\"\n}","options":{"raw":{"language":"json"}}},"url":"{{baseUrl}}/leads"}},
+      {"name":"List tasks","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/tasks?status=OPEN"}},
+      {"name":"Forecast","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/intelligence/forecast"}},
+      {"name":"Lead priority","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/intelligence/priority"}},
+      {"name":"Automation rules","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/automation/rules"}}
+    ]}
+  ]
+}

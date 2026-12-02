@@ -1,0 +1,96 @@
+# Overlay for the existing database compose file. Host ports intentionally avoid
+# common local development ports used by other projects.
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: clientsphere-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6386:6379"
+    volumes:
+      - clientsphere_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  intelligence:
+    build:
+      context: ./services/intelligence
+      dockerfile: Dockerfile
+    container_name: clientsphere-intelligence
+    restart: unless-stopped
+    ports:
+      - "8002:8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)"]
+      interval: 20s
+      timeout: 3s
+      retries: 3
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: clientsphere-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      WEB_URL: http://localhost:3001
+      DATABASE_URL: postgresql://clientsphere:${POSTGRES_PASSWORD:-clientsphere_dev_password}@postgres:5432/clientsphere
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in root .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in root .env}
+      ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-15m}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
+      INTELLIGENCE_URL: http://intelligence:8002
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "4001:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      intelligence:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: clientsphere-worker
+    restart: unless-stopped
+    command: ["npx", "tsx", "apps/api/src/workers/automation.worker.ts"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://clientsphere:${POSTGRES_PASSWORD:-clientsphere_dev_password}@postgres:5432/clientsphere
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in root .env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in root .env}
+      REDIS_URL: redis://redis:6379
+      INTELLIGENCE_URL: http://intelligence:8002
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: clientsphere-web
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_URL: http://api:4000/api/v1
+    ports:
+      - "3001:3000"
+    depends_on:
+      - api
+
+volumes:
+  clientsphere_redis_data:

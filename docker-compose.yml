@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: clientsphere-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: clientsphere
+      POSTGRES_PASSWORD: clientsphere_dev_password
+      POSTGRES_DB: clientsphere
+    ports:
+      - "5436:5432"
+    volumes:
+      - clientsphere_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clientsphere -d clientsphere"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  clientsphere_postgres_data:

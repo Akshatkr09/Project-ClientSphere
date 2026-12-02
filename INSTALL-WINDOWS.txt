@@ -1,0 +1,11 @@
+CLIENTSPHERE ZIP 1 - WINDOWS INSTALLATION
+
+1. Download ClientSphere-Phase1.zip to Downloads.
+2. Right-click the ZIP and choose Extract All.
+3. Open PowerShell in the extracted Project-ClientSphere folder.
+4. Run:
+   powershell -ExecutionPolicy Bypass -File .\scripts\apply-zip1.ps1
+5. Open C:\ClientSphere in VS Code.
+6. Copy .env.example to .env, update the secrets, then follow README.md.
+
+The copy script preserves your existing .env and excludes node_modules/.next/dist. It adds files without deleting your other files.

@@ -1,0 +1,56 @@
+name: ClientSphere CI
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: clientsphere
+          POSTGRES_PASSWORD: clientsphere_test_password
+          POSTGRES_DB: clientsphere
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U clientsphere -d clientsphere"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NODE_ENV: test
+      PORT: 4000
+      WEB_URL: http://localhost:3000
+      DATABASE_URL: postgresql://clientsphere:clientsphere_test_password@localhost:5432/clientsphere?schema=public
+      JWT_ACCESS_SECRET: test-access-secret-that-is-at-least-32-characters-long
+      JWT_REFRESH_SECRET: test-refresh-secret-that-is-at-least-32-characters-long
+      INTELLIGENCE_URL: http://localhost:8002
+      REDIS_URL: redis://localhost:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cp .env.example .env
+      - run: npm install
+      - run: npx prisma generate --schema apps/api/prisma/schema.prisma
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+  python:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/intelligence
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: services/intelligence/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: pytest -q

@@ -1,0 +1,162 @@
+openapi: 3.1.0
+info:
+  title: ClientSphere REST API
+  version: 1.0.0
+  description: Organization-scoped CRM API. All `/api/v1` routes except health and authentication login/refresh require a bearer access token.
+servers:
+  - url: http://localhost:4000/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /auth/login:
+    post:
+      security: []
+      summary: Authenticate a user and issue access/refresh tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email, password], properties: { email: {type: string, format: email}, password: {type: string, minLength: 8, maxLength: 128} } }
+      responses:
+        '200': { description: Authenticated user and tokens }
+        '401': { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      security: []
+      summary: Rotate a refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [refreshToken], properties: { refreshToken: {type: string} } }
+      responses:
+        '200': { description: New access and refresh tokens }
+        '401': { description: Invalid, expired, or revoked refresh token }
+  /auth/me:
+    get:
+      summary: Get the current active user
+      responses:
+        '200': { description: Current user }
+        '401': { description: Invalid session }
+  /leads:
+    get:
+      summary: List organization leads
+      parameters:
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/Limit'}
+        - {name: search, in: query, schema: {type: string, maxLength: 100}}
+        - {name: status, in: query, schema: {type: string}}
+      responses: {'200': {description: Paginated leads}}
+    post:
+      summary: Create a lead
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LeadCreate'}
+      responses: {'201': {description: Created lead}, '400': {description: Invalid input}}
+  /leads/{id}:
+    patch:
+      summary: Update a lead
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LeadUpdate'}
+      responses: {'200': {description: Updated lead}, '404': {description: Lead not found}}
+    delete:
+      summary: Delete a lead (manager/admin roles)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses: {'204': {description: Deleted}, '403': {description: Forbidden}}
+  /contacts:
+    get: {summary: List contacts with company relationships, responses: {'200': {description: Contacts}}}
+    post: {summary: Create contact, responses: {'201': {description: Created}}}
+  /companies:
+    get: {summary: List companies with contact relationships, responses: {'200': {description: Companies}}}
+    post: {summary: Create company, responses: {'201': {description: Created}}}
+  /opportunities:
+    get: {summary: List opportunities with stage, owner, and collaborator data, responses: {'200': {description: Opportunities}}}
+    post: {summary: Create opportunity with team collaborators, responses: {'201': {description: Created}}}
+  /opportunities/{id}/stage:
+    patch:
+      summary: Move an opportunity to a stage in its pipeline
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [stageId], properties: {stageId: {type: string, format: uuid}}}
+      responses: {'200': {description: Stage changed}, '400': {description: Stage does not belong to pipeline}}
+  /activities:
+    get: {summary: List activities, responses: {'200': {description: Activities}}}
+    post: {summary: Create activity, responses: {'201': {description: Created}}}
+  /tasks:
+    get: {summary: List tasks, responses: {'200': {description: Tasks}}}
+    post: {summary: Create task, responses: {'201': {description: Created}}}
+  /tasks/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    patch: {summary: Update task or completion state, responses: {'200': {description: Updated}}}
+    delete: {summary: Delete task (manager/admin roles), responses: {'204': {description: Deleted}}}
+  /imports/leads:
+    post:
+      summary: Validate and transactionally import up to 500 leads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [rows], properties: {rows: {type: array, minItems: 1, maxItems: 500, items: {type: object}}}}
+      responses: {'201': {description: Import counts, duplicates, invalid rows, and created records}}
+  /intelligence/leads/preview:
+    post:
+      summary: Preview normalized leads, duplicates, and explainable scores
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [rows], properties: {rows: {type: array, minItems: 1, maxItems: 5000, items: {type: object}}}}
+      responses: {'200': {description: Import preview}}
+  /intelligence/forecast:
+    get: {summary: Calculate open and weighted pipeline forecast, responses: {'200': {description: Forecast and assumptions}, '503': {description: Intelligence service unavailable}}}
+  /intelligence/priority:
+    get: {summary: Rank current leads using explainable heuristic, responses: {'200': {description: Ranked leads}}}
+  /automation/rules:
+    get: {summary: List automation rules, responses: {'200': {description: Rules}}}
+    post: {summary: Create an automation rule (manager/admin roles), responses: {'201': {description: Created rule}}}
+  /automation/events:
+    post: {summary: Enqueue an idempotent automation event, responses: {'202': {description: Queued execution IDs}, '400': {description: Loop guard or invalid event}}}
+  /automation/executions:
+    get: {summary: List recent execution history, responses: {'200': {description: Execution history}}}
+  /automation/executions/{id}/retry:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post: {summary: Retry a failed execution (manager/admin roles), responses: {'202': {description: Requeued execution}, '409': {description: Execution is not failed}}}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Page: {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+    Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+  schemas:
+    LeadCreate:
+      type: object
+      required: [firstName, lastName]
+      properties:
+        firstName: {type: string, minLength: 1, maxLength: 80}
+        lastName: {type: string, minLength: 1, maxLength: 80}
+        email: {type: string, format: email}
+        phone: {type: string, maxLength: 40}
+        companyName: {type: string, maxLength: 160}
+        source: {type: string, maxLength: 60}
+        notes: {type: string, maxLength: 4000}
+    LeadUpdate:
+      type: object
+      properties:
+        firstName: {type: string, minLength: 1, maxLength: 80}
+        lastName: {type: string, minLength: 1, maxLength: 80}
+        email: {type: [string, 'null'], format: email}
+        phone: {type: [string, 'null'], maxLength: 40}
+        companyName: {type: [string, 'null'], maxLength: 160}
+        source: {type: string, maxLength: 60}
+        notes: {type: [string, 'null'], maxLength: 4000}
+        status: {type: string, enum: [NEW, CONTACTED, QUALIFIED, DISQUALIFIED, CONVERTED]}
+        ownerId: {type: [string, 'null'], format: uuid}
