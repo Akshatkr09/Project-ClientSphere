@@ -53,4 +53,4 @@ jobs:
           cache: pip
           cache-dependency-path: services/intelligence/requirements.txt
       - run: pip install -r requirements.txt
-      - run: pytest -q
+      - run: python -m pytest -q
